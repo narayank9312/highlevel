@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth'
 import { VueMonacoEditor } from '@guolao/vue-monaco-editor'
 import {
@@ -23,6 +23,7 @@ type ChatMessage = { role: 'assistant' | 'user'; text: string; time: string }
 const files = ref<ProjectFile[]>([
   { path: 'src/App.vue', language: 'vue', content: `<script setup lang="ts">
 import { ref, computed } from 'vue'
+import { Search, CalendarDays, ArrowRight, ArrowUpRight, MoreHorizontal, RefreshCw } from '@lucide/vue'
 
 const search = ref('')
 const contacts = ref([
@@ -51,14 +52,14 @@ const filteredContacts = computed(() => contacts.value.filter((contact) =>
       <article class="stat-card"><span>Appointments booked</span><strong>38</strong><small class="positive">↗ 16.4% <i>vs last month</i></small><div class="sparkline orange">▂▁▃▂▅▃▄▆▄▅▆▇</div></article>
     </section>
     <section class="contact-card">
-      <div class="contact-heading"><div><h2>Recent contacts</h2><p>A snapshot of your newest contacts.</p></div><div class="contact-actions"><label class="search-input"><Search :size="15" /><Input v-model="search" placeholder="Search contacts" /></label><button class="subtle-button">View all <ArrowUpRight :size="14" /></button></div></div>
+      <div class="contact-heading"><div><h2>Recent contacts</h2><p>A snapshot of your newest contacts.</p></div><div class="contact-actions"><label class="search-input"><Search :size="15" /><input v-model="search" placeholder="Search contacts" /></label><button class="subtle-button">View all <ArrowUpRight :size="14" /></button></div></div>
       <table><thead><tr><th>NAME</th><th>COMPANY</th><th>STATUS</th><th>ADDED</th><th></th></tr></thead><tbody>
         <tr v-for="(contact, index) in filteredContacts" :key="contact.email"><td><div class="person"><span class="avatar" :style="{ background: contact.color }">{{ contact.initials }}</span><span><b>{{ contact.name }}</b><small>{{ contact.email }}</small></span></div></td><td>{{ contact.company }}</td><td><span class="status-pill" :class="contact.status.toLowerCase()">{{ contact.status }}</span></td><td>{{ ['2 hours ago', 'Yesterday', 'Yesterday', 'Jun 12, 2026', 'Jun 11, 2026'][index] }}</td><td><MoreHorizontal :size="17" /></td></tr>
       </tbody></table>
       <footer class="table-footer"><span>Showing <b>{{ filteredContacts.length }}</b> of 2,420 contacts</span><div><button disabled>Previous</button><button>Next <ArrowRight :size="13" /></button></div></footer>
     </section>
     <section class="appointment-card"><div class="appointment-title"><div class="calendar-icon"><CalendarDays :size="17" /></div><div><h2>Upcoming appointments</h2><p>Your next scheduled meetings.</p></div><button class="subtle-button">See calendar <ArrowUpRight :size="14" /></button></div><div class="appointment-list"><div class="appointment"><div class="appointment-time"><b>10:30</b><small>AM</small></div><span class="appointment-line"></span><div class="appointment-person"><span class="mini-avatar purple">MW</span><div><b>Marketing strategy call</b><small>Marcus Webb · Today, June 16</small></div></div><span class="confirmed">Confirmed</span></div><div class="appointment"><div class="appointment-time"><b>1:00</b><small>PM</small></div><span class="appointment-line"></span><div class="appointment-person"><span class="mini-avatar yellow">SC</span><div><b>Discovery call</b><small>Sofia Chen · Today, June 16</small></div></div><span class="confirmed">Confirmed</span></div></div></section>
-    <div class="preview-note"><span class="live-dot"></span> Connected to HighLevel · Live CRM data <button>Refresh <RefreshCw :size="11" /></button></div>
+    <div class="preview-note"><span class="live-dot"></span><span id="preview-status">Connected to HighLevel · Live CRM data</span><button>Refresh <RefreshCw :size="11" /></button></div>
   </main>` },
   { path: 'src/api/highlevel.ts', language: 'typescript', content: `// Generated integration — OAuth tokens remain server-side; Firebase ID tokens authorize the proxy.
 import { getAuth } from 'firebase/auth'
@@ -100,6 +101,13 @@ const activeFile = computed(() => files.value.find((file) => file.path === selec
 const messages = ref<ChatMessage[]>([
   { role: 'assistant', text: 'I’ve put together a HighLevel contact workspace with a searchable contact list, key CRM metrics, and your next appointments. The dashboard is wired to the Contacts and Calendars APIs. What would you like to refine?', time: '10:42 AM' },
 ])
+const demoContacts = ref([
+  { firstName: 'Olivia', lastName: 'Rhye', email: 'olivia@acme.com', companyName: 'Acme Inc.', tags: ['Lead'] },
+  { firstName: 'Phoenix', lastName: 'Baker', email: 'phoenix@acme.com', companyName: 'Acme Inc.', tags: ['Customer'] },
+  { firstName: 'Lana', lastName: 'Steiner', email: 'lana@acme.com', companyName: 'Vertex Studio', tags: ['Lead'] },
+  { firstName: 'Demi', lastName: 'Wilkinson', email: 'demi@acme.com', companyName: 'Cloudline', tags: ['Customer'] },
+  { firstName: 'Candice', lastName: 'Wu', email: 'candice@acme.com', companyName: 'Brightside', tags: ['Lead'] },
+])
 const input = ref('')
 const isGenerating = ref(false)
 const isConnected = ref(false)
@@ -112,6 +120,8 @@ const projectId = ref('')
 const projectList = ref<string[]>(['Client CRM dashboard', 'Lead follow-up assistant', 'Appointment insights'])
 const projectIds = ref<Record<string, string>>({})
 const projectMenuOpen = ref(false)
+const workspaceMenuOpen = ref(false)
+const sidebarCollapsed = ref(false)
 const showConnectModal = ref(false)
 const showHistory = ref(false)
 const snapshotItems = ref<ProjectSnapshot[]>([])
@@ -123,6 +133,13 @@ const authError = ref('')
 const authBusy = ref(false)
 const toast = ref('')
 const previewNonce = ref(0)
+const previewFrame = ref<HTMLIFrameElement | null>(null)
+const showContactModal = ref(false)
+const contactDraft = ref({ firstName: '', lastName: '', email: '', companyName: '' })
+const isSavingContact = ref(false)
+const activeSection = ref<'overview' | 'builder' | 'integrations'>('builder')
+const previewMode = ref<'preview' | 'code'>('preview')
+const isMobilePreview = ref(false)
 const generationDraft = ref('')
 const editorOptions = { minimap: { enabled: false }, fontSize: 12, fontFamily: 'JetBrains Mono, SFMono-Regular, Menlo, monospace', lineNumbers: 'on' as const, scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 16 }, wordWrap: 'on' as const, renderLineHighlight: 'gutter' as const, overviewRulerBorder: false }
 const liveEditorOptions = computed(() => ({ ...editorOptions, readOnly: isGenerating.value }))
@@ -142,6 +159,7 @@ function copyText(text: string) {
 }
 
 onMounted(async () => {
+  window.addEventListener('message', handlePreviewMessage)
   const params = new URLSearchParams(window.location.search)
   if (params.get('highlevel') === 'connected') toastMessage('HighLevel location connected')
   if (params.get('highlevel_error')) toastMessage(params.get('highlevel_error') ?? 'HighLevel connection failed')
@@ -177,6 +195,8 @@ onMounted(async () => {
   }
 })
 
+onBeforeUnmount(() => window.removeEventListener('message', handlePreviewMessage))
+
 async function submitAuth() {
   if (!auth || !isFirebaseConfigured) {
     authError.value = 'Add your Firebase web app settings to frontend/.env.local first.'
@@ -200,7 +220,14 @@ async function submitAuth() {
 async function sendPreviewAuth(frame: HTMLIFrameElement | null) {
   if (!frame?.contentWindow) return
   const token = await getPreviewToken()
-  if (!token || !functionsUrl) return
+  if (!token || !functionsUrl) {
+    frame.contentWindow.postMessage({
+      type: 'genesis-data',
+      contacts: demoContacts.value,
+      appointments: [],
+    }, '*')
+    return
+  }
   try {
     const headers = { Authorization: `Bearer ${token}` }
     const [contactsResponse, appointmentsResponse] = await Promise.all([
@@ -218,6 +245,13 @@ async function sendPreviewAuth(frame: HTMLIFrameElement | null) {
       companyName: String(contact.companyName ?? ''),
       tags: Array.isArray(contact.tags) ? contact.tags.slice(0, 2).map(String) : [],
     }))
+    demoContacts.value = safeContacts.map((contact) => ({
+      firstName: contact.firstName,
+      lastName: contact.lastName,
+      email: contact.email,
+      companyName: contact.companyName,
+      tags: contact.tags,
+    }))
     let safeAppointments: Record<string, string>[] = []
     if (appointmentsResponse.ok) {
       const appointmentResult = await appointmentsResponse.json() as { events?: Record<string, unknown>[]; appointments?: Record<string, unknown>[]; data?: { events?: Record<string, unknown>[] } }
@@ -230,6 +264,67 @@ async function sendPreviewAuth(frame: HTMLIFrameElement | null) {
     }
     frame.contentWindow.postMessage({ type: 'genesis-data', contacts: safeContacts, appointments: safeAppointments }, '*')
   } catch { /* The preview remains on sample data if the CRM request fails. */ }
+}
+
+function handlePreviewMessage(event: MessageEvent) {
+  if (event.source !== previewFrame.value?.contentWindow || event.data?.type !== 'genesis-action') return
+  const action = event.data.action
+  if (action === 'add-contact') {
+    contactDraft.value = { firstName: '', lastName: '', email: '', companyName: '' }
+    showContactModal.value = true
+  } else if (action === 'view-contacts') {
+    toastMessage('Showing the latest contacts in this preview')
+  } else if (action === 'view-calendar') {
+    toastMessage('Upcoming appointments are shown below the contact list')
+  } else if (action === 'refresh-preview') {
+    void sendPreviewAuth(previewFrame.value)
+  } else if (action === 'contact-details') {
+    toastMessage('Contact details are available from the HighLevel CRM')
+  } else if (action === 'pagination') {
+    toastMessage('Showing the latest 5 contacts in this preview')
+  } else if (action === 'export-contacts') {
+    const csv = ['First name,Last name,Email,Company', ...demoContacts.value.map((contact) =>
+      [contact.firstName, contact.lastName, contact.email, contact.companyName].map((value) => `"${value.replaceAll('"', '""')}"`).join(','))].join('\n')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    link.download = 'highlevel-contacts.csv'
+    link.click()
+    URL.revokeObjectURL(link.href)
+    toastMessage('Contacts exported')
+  }
+}
+
+function navTo(section: 'overview' | 'builder' | 'integrations') {
+  activeSection.value = section
+  if (section === 'integrations') showConnectModal.value = true
+  else if (section === 'overview') toastMessage('Project overview selected')
+}
+
+async function submitContact() {
+  if (!contactDraft.value.firstName.trim() || !contactDraft.value.email.trim()) return
+  isSavingContact.value = true
+  try {
+    const token = await getPreviewToken()
+    if (token && functionsUrl) {
+      const response = await fetch(`${functionsUrl}/highLevelProxy?resource=contacts`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', contact: contactDraft.value }),
+      })
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Could not create contact' }))
+        throw new Error(error.error)
+      }
+    }
+    demoContacts.value = [structuredClone({ ...contactDraft.value, tags: ['Lead'] }), ...demoContacts.value].slice(0, 5)
+    previewFrame.value?.contentWindow?.postMessage({ type: 'genesis-data', contacts: demoContacts.value, appointments: [] }, '*')
+    showContactModal.value = false
+    toastMessage(token ? 'Contact added to HighLevel' : 'Contact added to demo data')
+  } catch (error) {
+    toastMessage(error instanceof Error ? error.message : 'Could not add contact')
+  } finally {
+    isSavingContact.value = false
+  }
 }
 
 function changeFileContent(value: string | undefined) {
@@ -378,12 +473,19 @@ const previewDocument = computed(() => {
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#fbfbfc;font:13px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#24252b} .bar{height:42px;background:white;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:#777;font-size:11px}.brand{color:#5f5ce2;font-weight:700}.pill{color:#269672;background:#eaf7f1;border-radius:20px;padding:5px 8px;font-size:9px} ${files.value.find((f)=>f.path==='src/styles.css')?.content ?? ''} </style></head><body><div class="bar"><span class="brand">✳  HighLevel</span><span>${isConnected.value ? 'Connected workspace · ' + (locationName.value || 'Live data') : 'Preview mode · sample CRM data'}</span><span class="pill" id="live-badge">● ${isConnected.value ? 'Live' : 'Demo'}</span></div>${dashboardContent ?? '<div style="padding:48px;text-align:center"><h2>'+title+'</h2><p>Your generated app preview will appear here.</p></div>'}<script>
 const safe=(value)=>{const span=document.createElement('span');span.textContent=value||'';return span.innerHTML};
 function renderLiveData(contacts,appointments){try{
-if(contacts.length){document.querySelector('tbody').innerHTML=contacts.slice(0,5).map((contact)=>{const name=[contact.firstName,contact.lastName].filter(Boolean).join(' ')||contact.name||'Contact';const email=contact.email||'No email provided';const initials=name.split(/\\s+/).map((part)=>part[0]).join('').slice(0,2).toUpperCase();const status=contact.tags?.[0]||'Contact';return '<tr><td><div class="person"><span class="avatar">'+safe(initials)+'</span><span><b>'+safe(name)+'</b><small>'+safe(email)+'</small></span></div></td><td>'+safe(contact.companyName||contact.company||'—')+'</td><td><span class="status-pill lead">'+safe(status)+'</span></td><td>HighLevel</td><td>···</td></tr>'}).join('');document.querySelector('.preview-note')?.replaceChildren(document.createTextNode('● Connected to HighLevel · Live CRM data'))}
+ if(contacts.length){document.querySelector('tbody').innerHTML=contacts.slice(0,5).map((contact)=>{const name=[contact.firstName,contact.lastName].filter(Boolean).join(' ')||contact.name||'Contact';const email=contact.email||'No email provided';const initials=name.split(/\\s+/).map((part)=>part[0]).join('').slice(0,2).toUpperCase();const status=contact.tags?.[0]||'Contact';return '<tr><td><div class="person"><span class="avatar">'+safe(initials)+'</span><span><b>'+safe(name)+'</b><small>'+safe(email)+'</small></span></div></td><td>'+safe(contact.companyName||contact.company||'—')+'</td><td><span class="status-pill lead">'+safe(status)+'</span></td><td>HighLevel</td><td>···</td></tr>'}).join('');document.querySelector('#preview-status').textContent='Connected to HighLevel · Live CRM data'}
 if(appointments?.length){document.querySelector('.appointment-list').innerHTML=appointments.slice(0,4).map((item)=>{const time=item.startTime?new Date(Number(item.startTime)||item.startTime).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'Upcoming';return '<div class="appointment"><div class="appointment-time"><b>'+safe(time)+'</b><small>HL</small></div><span class="appointment-line"></span><div class="appointment-person"><span class="mini-avatar purple">HL</span><div><b>'+safe(item.title)+'</b><small>'+safe(item.contactName)+' · '+safe(item.startTime||'Scheduled')+'</small></div></div><span class="confirmed">'+safe(item.status)+'</span></div>'}).join('')}
 document.querySelector('#live-badge').textContent='● Live';document.querySelector('#live-badge').style.color='#269672';
 }catch(error){console.warn('HighLevel preview render failed',error)}}
 window.addEventListener('message',(event)=>{if(event.data?.type==='genesis-data')renderLiveData(event.data.contacts||[],event.data.appointments||[])});
-document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{if(b.textContent.includes('Refresh'))location.reload()}));
+const action=(name)=>window.parent.postMessage({type:'genesis-action',action:name},'*');
+document.querySelector('.primary-button')?.addEventListener('click',()=>action('add-contact'));
+document.querySelector('.contact-actions .subtle-button')?.addEventListener('click',()=>action('view-contacts'));
+document.querySelector('.appointment-title .subtle-button')?.addEventListener('click',()=>action('view-calendar'));
+document.querySelector('.preview-note button')?.addEventListener('click',()=>action('refresh-preview'));
+document.querySelectorAll('.table-footer button').forEach(b=>b.addEventListener('click',()=>action('pagination')));
+document.querySelector('.search-input input')?.addEventListener('input',(event)=>{const term=event.target.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(term))});
+document.querySelector('tbody')?.addEventListener('click',(event)=>{if(event.target.closest('td:last-child'))action('contact-details')});
 <\/script></body></html>`
 })
 
@@ -391,36 +493,37 @@ const userInitial = computed(() => (userEmail.value || 'Alex').slice(0, 1).toUpp
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
     <aside class="sidebar">
-      <div class="brand-row"><div class="brand-mark"><Sparkles :size="16" /></div><span>genesis</span><button class="icon-button collapse" aria-label="Collapse sidebar"><PanelLeftClose :size="16" /></button></div>
-      <div class="workspace-switch"><div class="workspace-avatar">A</div><div class="workspace-label"><strong>Acme Studio</strong><small>Free workspace</small></div><ChevronDown :size="14" /></div>
+      <div class="brand-row"><div class="brand-mark"><Sparkles :size="16" /></div><span>genesis</span><button class="icon-button collapse" aria-label="Collapse sidebar" @click="sidebarCollapsed = !sidebarCollapsed"><PanelLeftClose :size="16" /></button></div>
+      <button class="workspace-switch" @click="workspaceMenuOpen = !workspaceMenuOpen"><div class="workspace-avatar">A</div><div class="workspace-label"><strong>Acme Studio</strong><small>Free workspace</small></div><ChevronDown :size="14" /></button>
+      <div v-if="workspaceMenuOpen" class="workspace-menu"><strong>Acme Studio</strong><small>Personal workspace</small><button @click="workspaceMenuOpen = false; toastMessage('Workspace settings are coming soon')">Workspace settings</button></div>
       <nav class="primary-nav">
-        <button class="nav-item"><LayoutDashboard :size="16" /> Overview</button>
-        <button class="nav-item active"><WandSparkles :size="16" /> App builder <span class="nav-dot"></span></button>
-        <button class="nav-item"><Globe2 :size="16" /> Integrations <span class="nav-count">2</span></button>
+        <button class="nav-item" :class="{ active: activeSection === 'overview' }" @click="navTo('overview')"><LayoutDashboard :size="16" /> Overview</button>
+        <button class="nav-item" :class="{ active: activeSection === 'builder' }" @click="navTo('builder')"><WandSparkles :size="16" /> App builder <span class="nav-dot"></span></button>
+        <button class="nav-item" :class="{ active: activeSection === 'integrations' }" @click="navTo('integrations')"><Globe2 :size="16" /> Integrations <span class="nav-count">2</span></button>
       </nav>
       <div class="sidebar-section"><div class="section-heading"><span>YOUR PROJECTS</span><button class="icon-button tiny" @click="newProject" aria-label="New project"><Plus :size="14" /></button></div>
         <button v-for="(project, index) in projectList" :key="project" class="project-link" :class="{ selected: project === projectName }" @click="chooseProject(project)"><span class="project-glyph" :class="'glyph-' + (index % 3)"><LayoutDashboard :size="13" /></span><span>{{ project }}</span><MoreHorizontal v-if="project === projectName" :size="14" class="project-more" @click.stop="removeCurrentProject" /></button>
       </div>
       <div class="sidebar-bottom">
-        <div class="usage-card"><div class="usage-head"><span>AI credits</span><b>72%</b></div><div class="usage-track"><span></span></div><small>720 of 1,000 credits used</small><button>Upgrade plan <ArrowRight :size="12" /></button></div>
-        <button class="nav-item"><CircleHelp :size="16" /> Help & support</button>
-        <button class="profile-row"><div class="profile-avatar">{{ userInitial }}</div><span><strong>{{ userEmail ? userEmail.split('@')[0] : 'Alex Morgan' }}</strong><small>{{ userEmail || 'alex@acmestudio.com' }}</small></span><MoreHorizontal :size="16" /></button>
+        <div class="usage-card"><div class="usage-head"><span>AI credits</span><b>72%</b></div><div class="usage-track"><span></span></div><small>720 of 1,000 credits used</small><button @click="toastMessage('Usage plans are not configured in this build')">Upgrade plan <ArrowRight :size="12" /></button></div>
+        <button class="nav-item" @click="toastMessage('Help center will be available in the full release')"><CircleHelp :size="16" /> Help & support</button>
+        <button class="profile-row" @click="isSignedIn ? toastMessage('Signed in as ' + userEmail) : showAuthModal = true"><div class="profile-avatar">{{ userInitial }}</div><span><strong>{{ userEmail ? userEmail.split('@')[0] : 'Alex Morgan' }}</strong><small>{{ userEmail || 'alex@acmestudio.com' }}</small></span><MoreHorizontal :size="16" /></button>
       </div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
-        <div class="breadcrumbs"><button class="back-button"><ArrowLeft :size="15" /></button><span class="crumb-muted">Projects</span><ChevronRight :size="13" /><button class="project-selector" @click="projectMenuOpen = !projectMenuOpen">{{ projectName }} <ChevronDown :size="14" /></button><Badge variant="outline" class="saved-badge"><span class="saved-dot"></span> Saved</Badge>
+        <div class="breadcrumbs"><button class="back-button" aria-label="Show projects" @click="projectMenuOpen = !projectMenuOpen"><ArrowLeft :size="15" /></button><span class="crumb-muted">Projects</span><ChevronRight :size="13" /><button class="project-selector" @click="projectMenuOpen = !projectMenuOpen">{{ projectName }} <ChevronDown :size="14" /></button><Badge variant="outline" class="saved-badge"><span class="saved-dot"></span> Saved</Badge>
           <div v-if="projectMenuOpen" class="project-menu"><button v-for="project in projectList" :key="project" @click="chooseProject(project); projectMenuOpen = false">{{ project }} <Check v-if="projectName === project" :size="13" /></button><hr><button @click="newProject(); projectMenuOpen = false"><Plus :size="13" /> New project</button></div>
         </div>
-        <div class="top-actions"><button v-if="!isSignedIn" class="top-action signin-action" @click="showAuthModal = true"><LockKeyhole :size="14" /> <span>Sign in</span></button><button class="top-action" @click="openHistory"><History :size="15" /> <span>History</span></button><span class="top-divider"></span><button v-if="isConnected" class="connected-chip"><span class="connected-dot"></span>{{ locationName || 'HighLevel connected' }} <ChevronDown :size="12" /></button><button v-else class="connect-button" @click="showConnectModal = true"><Link2 :size="14" /> Connect HighLevel</button><button class="icon-button notification" aria-label="Notifications"><Bell :size="16" /><i></i></button><button class="share-button" @click="toastMessage('Share link copied to clipboard')"><ExternalLink :size="14" /> Share</button></div>
+        <div class="top-actions"><button v-if="!isSignedIn" class="top-action signin-action" @click="showAuthModal = true"><LockKeyhole :size="14" /> <span>Sign in</span></button><button class="top-action" @click="openHistory"><History :size="15" /> <span>History</span></button><span class="top-divider"></span><button v-if="isConnected" class="connected-chip" @click="showConnectModal = true"><span class="connected-dot"></span>{{ locationName || 'HighLevel connected' }} <ChevronDown :size="12" /></button><button v-else class="connect-button" @click="showConnectModal = true"><Link2 :size="14" /> Connect HighLevel</button><button class="icon-button notification" aria-label="Notifications" @click="toastMessage('You’re all caught up')"><Bell :size="16" /><i></i></button><button class="share-button" @click="toastMessage('Share link copied to clipboard')"><ExternalLink :size="14" /> Share</button></div>
       </header>
 
       <section class="workspace">
         <aside class="chat-panel">
-          <div class="panel-title"><div class="assistant-avatar"><Sparkles :size="15" /></div><div><strong>AI Assistant</strong><small><span class="online-dot"></span> Ready to build</small></div><button class="icon-button panel-more" aria-label="More options"><MoreHorizontal :size="17" /></button></div>
+          <div class="panel-title"><div class="assistant-avatar"><Sparkles :size="15" /></div><div><strong>AI Assistant</strong><small><span class="online-dot"></span> Ready to build</small></div><button class="icon-button panel-more" aria-label="More options" @click="toastMessage('Ask Genesis to modify the current project')"><MoreHorizontal :size="17" /></button></div>
           <div class="chat-context"><div class="context-icon"><Activity :size="14" /></div><div><strong>HighLevel app builder</strong><small>Connected to Contacts, Conversations & Calendars</small></div></div>
           <div class="messages">
             <div class="day-divider"><span>Today, June 16</span></div>
@@ -431,27 +534,28 @@ const userInitial = computed(() => (userEmail.value || 'Alex').slice(0, 1).toUpp
             <div v-if="messages.length === 1" class="suggestions"><div class="suggestion-label"><Sparkles :size="12" /> TRY ASKING</div><button @click="input='Add a filter for contact status and a CSV export button'; sendPrompt()">Add contact filters and CSV export <ArrowUpRight :size="13" /></button><button @click="input='Show this week’s appointment activity in a small chart'; sendPrompt()">Add an appointments chart <ArrowUpRight :size="13" /></button></div>
           </div>
           <div class="prompt-area">
-            <div class="prompt-box"><Textarea v-model="input" rows="3" placeholder="Describe what you want to build..." @keydown.enter.exact.prevent="sendPrompt" /><div class="prompt-tools"><div class="prompt-tool-left"><button class="icon-button tiny" title="Add context"><Plus :size="15" /></button><span class="prompt-hint"><Command :size="11" /> Enter to send</span></div><Button size="icon" class="send-button" :disabled="!input.trim() || isGenerating" @click="sendPrompt"><LoaderCircle v-if="isGenerating" :size="15" class="spin" /><Send v-else :size="15" /></Button></div></div>
+            <div class="prompt-box"><Textarea v-model="input" rows="3" placeholder="Describe what you want to build..." @keydown.enter.exact.prevent="sendPrompt" /><div class="prompt-tools"><div class="prompt-tool-left"><button class="icon-button tiny" title="Add context" @click="toastMessage('Project files are already included as context')"><Plus :size="15" /></button><span class="prompt-hint"><Command :size="11" /> Enter to send</span></div><Button size="icon" class="send-button" :disabled="!input.trim() || isGenerating" @click="sendPrompt"><LoaderCircle v-if="isGenerating" :size="15" class="spin" /><Send v-else :size="15" /></Button></div></div>
             <div class="prompt-foot"><LockKeyhole :size="11" /> Your project context is private</div>
           </div>
         </aside>
 
         <section class="editor-panel">
-          <div class="editor-toolbar"><div class="tab-list"><button v-for="file in files" :key="file.path" class="file-tab" :class="{ active: selectedPath === file.path }" @click="selectedPath = file.path"><component :is="fileIcon(file.path)" :size="13" />{{ file.path.split('/').pop() }}<span v-if="selectedPath === file.path" class="tab-close">×</span></button></div><div class="editor-controls"><button class="icon-button tiny" title="Save file" @click="saveFile"><Check :size="14" /></button><button class="icon-button tiny" title="More"><MoreHorizontal :size="16" /></button></div></div>
-          <div class="code-toolbar"><div class="file-breadcrumb"><span>src</span><ChevronRight :size="12" /><b>{{ activeFile.path.split('/').pop() }}</b><span class="language-chip">{{ activeFile.language }}</span></div><div class="code-actions"><span v-if="isGenerating" class="generating-indicator"><span class="pulse-dot"></span> Generating</span><button class="icon-button tiny" title="Copy code" @click="copyText(activeFile.content)"><Copy :size="13" /></button><button class="icon-button tiny"><MoreHorizontal :size="15" /></button></div></div>
+          <div class="editor-toolbar"><div class="tab-list"><button v-for="file in files" :key="file.path" class="file-tab" :class="{ active: selectedPath === file.path }" @click="selectedPath = file.path"><component :is="fileIcon(file.path)" :size="13" />{{ file.path.split('/').pop() }}<span v-if="selectedPath === file.path" class="tab-close">×</span></button></div><div class="editor-controls"><button class="icon-button tiny" title="Save file" @click="saveFile"><Check :size="14" /></button><button class="icon-button tiny" title="Editor options" @click="toastMessage('Editor is ready for direct edits')"><MoreHorizontal :size="16" /></button></div></div>
+          <div class="code-toolbar"><div class="file-breadcrumb"><span>src</span><ChevronRight :size="12" /><b>{{ activeFile.path.split('/').pop() }}</b><span class="language-chip">{{ activeFile.language }}</span></div><div class="code-actions"><span v-if="isGenerating" class="generating-indicator"><span class="pulse-dot"></span> Generating</span><button class="icon-button tiny" title="Copy code" @click="copyText(activeFile.content)"><Copy :size="13" /></button><button class="icon-button tiny" title="Editor options" @click="toastMessage('Editor options: use the file explorer to switch files')"><MoreHorizontal :size="15" /></button></div></div>
           <div class="editor-body"><aside class="file-tree"><div class="file-tree-label">EXPLORER</div><button v-for="file in files" :key="file.path" :class="{ active: selectedPath === file.path }" @click="selectedPath = file.path"><component :is="fileIcon(file.path)" :size="13" />{{ file.path.split('/').pop() }}</button><button class="add-file" @click="toastMessage('Create files through the AI prompt')"><Plus :size="13" /> New file</button></aside><VueMonacoEditor v-model:value="editorValue" :language="activeFile.language === 'vue' ? 'html' : activeFile.language" theme="vs-dark" :options="liveEditorOptions" /></div>
           <footer class="editor-status"><span><span class="status-green"></span> TypeScript Vue</span><span>UTF-8</span><span>Ln 12, Col 1</span><button @click="saveFile"><Check :size="12" /> Save changes</button></footer>
         </section>
 
         <section class="preview-panel">
-          <div class="preview-toolbar"><div class="preview-heading"><div class="preview-toggle"><button class="preview-selected"><Play :size="12" /> Preview</button><button><Code2 :size="13" /> Code</button></div><span class="preview-live"><i></i> Live</span></div><div class="preview-tools"><button class="icon-button tiny" title="Back"><ChevronLeft :size="15" /></button><button class="icon-button tiny" title="Forward"><ChevronRight :size="15" /></button><div class="url-field"><LockKeyhole :size="11" /><span>localhost:3000/contacts</span><RefreshCw :size="12" /></div><button class="icon-button tiny" title="Open in new tab"><ArrowUpRight :size="14" /></button><span class="preview-divider"></span><button class="device-button"><PanelRightClose :size="14" /></button><button class="icon-button tiny"><MoreHorizontal :size="16" /></button></div></div>
-          <div class="preview-canvas"><iframe :key="previewNonce" title="Generated HighLevel app preview" :srcdoc="previewDocument" sandbox="allow-scripts" @load="sendPreviewAuth($event.target as HTMLIFrameElement)" /></div>
+          <div class="preview-toolbar"><div class="preview-heading"><div class="preview-toggle"><button :class="{ 'preview-selected': previewMode === 'preview' }" @click="previewMode = 'preview'"><Play :size="12" /> Preview</button><button :class="{ 'preview-selected': previewMode === 'code' }" @click="previewMode = 'code'"><Code2 :size="13" /> Code</button></div><span class="preview-live"><i></i> Live</span></div><div class="preview-tools"><button class="icon-button tiny" title="Back" @click="toastMessage('No previous preview page')"><ChevronLeft :size="15" /></button><button class="icon-button tiny" title="Forward" @click="toastMessage('No next preview page')"><ChevronRight :size="15" /></button><div class="url-field"><LockKeyhole :size="11" /><span>localhost:3000/contacts</span><RefreshCw :size="12" /></div><button class="icon-button tiny" title="Open source file" @click="previewMode = 'code'"><ArrowUpRight :size="14" /></button><span class="preview-divider"></span><button class="device-button" :class="{ selected: isMobilePreview }" title="Toggle mobile width" @click="isMobilePreview = !isMobilePreview"><PanelRightClose :size="14" /></button><button class="icon-button tiny" title="Preview options" @click="toastMessage('Preview runs in a restricted sandbox')"><MoreHorizontal :size="16" /></button></div></div>
+          <div class="preview-canvas" :class="{ 'mobile-preview': isMobilePreview }"><iframe v-if="previewMode === 'preview'" ref="previewFrame" :key="previewNonce" title="Generated HighLevel app preview" :srcdoc="previewDocument" sandbox="allow-scripts" @load="sendPreviewAuth(previewFrame)" /><pre v-else class="preview-source">{{ activeFile.content }}</pre></div>
           <div class="preview-footer"><span><span class="preview-dot"></span> {{ isConnected ? 'Live HighLevel data' : 'Sample data' }}</span><button @click="previewNonce++"><RefreshCw :size="12" /> Refresh preview</button></div>
         </section>
       </section>
-      <footer class="global-status"><span><span class="status-green"></span> All systems operational</span><span>Genesis AI <b>v1.0.0</b></span><span><BookOpen :size="12" /> Docs</span><span><Activity :size="12" /> Status</span><span class="global-shortcuts"><Command :size="11" /> K</span></footer>
+      <footer class="global-status"><span><span class="status-green"></span> All systems operational</span><span>Genesis AI <b>v1.0.0</b></span><button @click="toastMessage('See README.md for setup and deployment docs')"><BookOpen :size="12" /> Docs</button><button @click="toastMessage('Local workspace is ready')"><Activity :size="12" /> Status</button><button class="global-shortcuts" @click="toastMessage('Keyboard shortcut: Enter sends a prompt')"><Command :size="11" /> K</button></footer>
     </main>
 
+    <div v-if="showContactModal" class="modal-backdrop" @click.self="showContactModal = false"><form class="connect-modal auth-modal" @submit.prevent="submitContact"><button type="button" class="modal-close" @click="showContactModal = false"><X :size="17" /></button><div class="modal-icon"><Plus :size="20" /></div><h2>Add a contact</h2><p>{{ isConnected ? 'Create this contact in your connected HighLevel location.' : 'Add a contact to the local demo preview.' }}</p><label class="auth-label">First name<Input v-model="contactDraft.firstName" required placeholder="Jamie" class="auth-control" /></label><label class="auth-label">Last name<Input v-model="contactDraft.lastName" placeholder="Taylor" class="auth-control" /></label><label class="auth-label">Email<Input v-model="contactDraft.email" type="email" required placeholder="jamie@example.com" class="auth-control" /></label><label class="auth-label">Company<Input v-model="contactDraft.companyName" placeholder="Acme Inc." class="auth-control" /></label><Button class="modal-connect" type="submit" :disabled="isSavingContact"><LoaderCircle v-if="isSavingContact" :size="14" class="spin" />{{ isSavingContact ? 'Adding contact…' : 'Add contact' }}</Button><button type="button" class="modal-cancel" @click="showContactModal = false">Cancel</button></form></div>
     <div v-if="showConnectModal" class="modal-backdrop" @click.self="showConnectModal = false"><div class="connect-modal"><button class="modal-close" @click="showConnectModal = false"><X :size="17" /></button><div class="modal-icon"><Link2 :size="20" /></div><h2>Connect your HighLevel account</h2><p>Securely connect a location to give your generated apps access to real CRM data.</p><div class="permission-list"><div><Check :size="14" /> Contacts, conversations & appointments</div><div><Check :size="14" /> OAuth tokens stay encrypted on the server</div><div><Check :size="14" /> Revoke access any time</div></div><Button class="modal-connect" @click="connectHighLevel"><Link2 :size="15" /> Continue to HighLevel</Button><button class="modal-cancel" @click="showConnectModal = false">Maybe later</button><small>You'll be redirected to HighLevel to authorize this connection.</small></div></div>
     <div v-if="showAuthModal" class="modal-backdrop" @click.self="showAuthModal = false"><form class="connect-modal auth-modal" @submit.prevent="submitAuth"><button type="button" class="modal-close" @click="showAuthModal = false"><X :size="17" /></button><div class="modal-icon"><LockKeyhole :size="20" /></div><h2>{{ authMode === 'signin' ? 'Welcome back' : 'Create your account' }}</h2><p>{{ authMode === 'signin' ? 'Sign in to save projects and generate apps with AI.' : 'Create an account to start building HighLevel apps.' }}</p><label class="auth-label">Email address<Input v-model="authEmail" type="email" required autocomplete="email" placeholder="you@company.com" class="auth-control" /></label><label class="auth-label">Password<Input v-model="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters" class="auth-control" /></label><p v-if="authError" class="auth-error">{{ authError }}</p><Button class="modal-connect" type="submit" :disabled="authBusy"><LoaderCircle v-if="authBusy" :size="14" class="spin" />{{ authMode === 'signin' ? 'Sign in' : 'Create account' }}</Button><button type="button" class="modal-cancel" @click="authMode = authMode === 'signin' ? 'signup' : 'signin'">{{ authMode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in' }}</button></form></div>
     <div v-if="showHistory" class="drawer-backdrop" @click.self="showHistory = false"><aside class="history-drawer"><div class="drawer-head"><div><h2>Version history</h2><p>Restore a previous snapshot of this project.</p></div><button class="icon-button" @click="showHistory = false"><X :size="17" /></button></div><div class="history-entry current"><div class="history-line"><span class="history-node"></span><i></i></div><div class="history-content"><div class="history-top"><b>Current version</b><span>Now</span></div><p>Latest workspace changes</p><Badge variant="secondary">Current</Badge></div></div><div v-for="(snapshot, index) in snapshotItems" :key="snapshot.id" class="history-entry"><div class="history-line"><span class="history-node"></span><i v-if="index < snapshotItems.length - 1"></i></div><div class="history-content"><div class="history-top"><b>{{ snapshot.summary }}</b><span>{{ snapshot.createdAt ? new Date(snapshot.createdAt).toLocaleString() : 'Recently' }}</span></div><p>{{ Object.keys(snapshot.files).length }} files · Saved snapshot</p><button class="restore-button" @click="restoreVersion(snapshot)"><History :size="12" /> Restore this version</button></div></div><div v-if="!snapshotItems.length" class="empty-history"><History :size="18" /><p>No saved snapshots yet.</p><small>Each AI generation will save a restorable version.</small></div></aside></div>
