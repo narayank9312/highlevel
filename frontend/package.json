@@ -30,6 +30,7 @@
     "vue-tsc": "^3.3.14"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.7"
+    "@grpc/grpc-js": "^1.14.7",
+    "dompurify": "^3.5.1"
   }
 }

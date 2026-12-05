@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth'
 import { VueMonacoEditor } from '@guolao/vue-monaco-editor'
 import {
-  Activity, ArrowLeft, ArrowRight, ArrowUpRight, Bell, BookOpen,
+  Activity, ArrowLeft, ArrowUpRight, Bell, BookOpen,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Code2, Command,
   Copy, ExternalLink, FileCode2, FileJson, FileText, Globe2, History, LayoutDashboard,
   Link2, LoaderCircle, LockKeyhole, MoreHorizontal, PanelLeftClose,
@@ -132,6 +132,7 @@ const authPassword = ref('')
 const authError = ref('')
 const authBusy = ref(false)
 const toast = ref('')
+const aiBillingNotice = ref('')
 const previewNonce = ref(0)
 const previewFrame = ref<HTMLIFrameElement | null>(null)
 const showContactModal = ref(false)
@@ -424,7 +425,12 @@ async function sendPrompt() {
     }
     previewNonce.value++
   } catch (error) {
-    toastMessage(error instanceof Error ? error.message : 'Generation failed. Partial output was preserved.')
+    const message = error instanceof Error ? error.message : 'Generation failed. Partial output was preserved.'
+    messages.value[messages.value.length - 1]!.text = `Generation couldn’t finish: ${message}`
+    if (/credit|billing|api[_\s-]?key|anthropic|authentication|unauthorized/i.test(message)) {
+      aiBillingNotice.value = 'Live AI needs an Anthropic API key with available credits. Your local demo still works.'
+    }
+    toastMessage(message)
   } finally {
     isGenerating.value = false
   }
@@ -507,7 +513,7 @@ const userInitial = computed(() => (userEmail.value || 'Alex').slice(0, 1).toUpp
         <button v-for="(project, index) in projectList" :key="project" class="project-link" :class="{ selected: project === projectName }" @click="chooseProject(project)"><span class="project-glyph" :class="'glyph-' + (index % 3)"><LayoutDashboard :size="13" /></span><span>{{ project }}</span><MoreHorizontal v-if="project === projectName" :size="14" class="project-more" @click.stop="removeCurrentProject" /></button>
       </div>
       <div class="sidebar-bottom">
-        <div class="usage-card"><div class="usage-head"><span>AI credits</span><b>72%</b></div><div class="usage-track"><span></span></div><small>720 of 1,000 credits used</small><button @click="toastMessage('Usage plans are not configured in this build')">Upgrade plan <ArrowRight :size="12" /></button></div>
+        <div class="usage-card"><div class="usage-head"><span>AI generation</span><b>{{ isFirebaseConfigured ? 'API' : 'Demo' }}</b></div><small>{{ isFirebaseConfigured ? 'Live AI needs a configured API key.' : 'Local demo is ready to try.' }}</small><a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener noreferrer">Manage API credits <ArrowUpRight :size="11" /></a></div>
         <button class="nav-item" @click="toastMessage('Help center will be available in the full release')"><CircleHelp :size="16" /> Help & support</button>
         <button class="profile-row" @click="isSignedIn ? toastMessage('Signed in as ' + userEmail) : showAuthModal = true"><div class="profile-avatar">{{ userInitial }}</div><span><strong>{{ userEmail ? userEmail.split('@')[0] : 'Alex Morgan' }}</strong><small>{{ userEmail || 'alex@acmestudio.com' }}</small></span><MoreHorizontal :size="16" /></button>
       </div>
@@ -534,6 +540,7 @@ const userInitial = computed(() => (userEmail.value || 'Alex').slice(0, 1).toUpp
             <div v-if="messages.length === 1" class="suggestions"><div class="suggestion-label"><Sparkles :size="12" /> TRY ASKING</div><button @click="input='Add a filter for contact status and a CSV export button'; sendPrompt()">Add contact filters and CSV export <ArrowUpRight :size="13" /></button><button @click="input='Show this week’s appointment activity in a small chart'; sendPrompt()">Add an appointments chart <ArrowUpRight :size="13" /></button></div>
           </div>
           <div class="prompt-area">
+            <div v-if="aiBillingNotice" class="ai-billing-notice"><div><strong>Live AI isn’t available</strong><p>{{ aiBillingNotice }}</p><a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener noreferrer">Buy or manage API credits <ArrowUpRight :size="12" /></a></div><button class="icon-button tiny" aria-label="Dismiss" @click="aiBillingNotice = ''"><X :size="14" /></button></div>
             <div class="prompt-box"><Textarea v-model="input" rows="3" placeholder="Describe what you want to build..." @keydown.enter.exact.prevent="sendPrompt" /><div class="prompt-tools"><div class="prompt-tool-left"><button class="icon-button tiny" title="Add context" @click="toastMessage('Project files are already included as context')"><Plus :size="15" /></button><span class="prompt-hint"><Command :size="11" /> Enter to send</span></div><Button size="icon" class="send-button" :disabled="!input.trim() || isGenerating" @click="sendPrompt"><LoaderCircle v-if="isGenerating" :size="15" class="spin" /><Send v-else :size="15" /></Button></div></div>
             <div class="prompt-foot"><LockKeyhole :size="11" /> Your project context is private</div>
           </div>
