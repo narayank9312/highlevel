@@ -157,7 +157,7 @@ export const highLevelOAuthStart = onRequest({ region, secrets: [highLevelClient
       response_type: "code",
       client_id: highLevelClientId.value(),
       redirect_uri: highLevelRedirectUri.value(),
-      scope: "contacts.readonly contacts.write conversations.readonly conversations.write calendars.readonly locations.readonly",
+      scope: "contacts.readonly contacts.write conversations.readonly conversations/message.readonly conversations/message.write calendars.readonly locations.readonly",
       state,
     });
     res.json({ url: `https://marketplace.gohighlevel.com/oauth/chooselocation?${params.toString()}` });
@@ -396,6 +396,8 @@ The authenticated HighLevel proxy contract is:
 - POST /api/highlevel/conversations with JSON { "action": "send", "contactId": "...", "message": "...", "type": "SMS" }
 - GET /api/highlevel/calendars?limit=... and GET /api/highlevel/appointments?limit=...
 All requests require the current Firebase ID token in the Authorization: Bearer header. Never put HighLevel access tokens in generated code. Validate user input and show API errors in the UI.
+Always include a complete, standalone "preview.html" file that implements the same user-facing app as the Vue files. The iframe executes this file directly; use only inline HTML, CSS, and vanilla JavaScript with no external scripts, packages, fonts, or network requests. Preserve useful app interactions in the standalone preview.
+The host sends a postMessage event with { "type": "genesis-data", "contacts": [...], "appointments": [...] } containing only safe display fields. Listen for this event in preview.html and render those real HighLevel records safely (prefer textContent or DOM creation; do not interpolate untrusted strings into HTML). Do not expect OAuth tokens inside the iframe.
 Existing files (bounded context):
 ${JSON.stringify(Object.fromEntries(Object.entries(currentFiles).slice(0, 15).map(([path, file]) => [path, file.content.slice(0, 14000)])))}
 

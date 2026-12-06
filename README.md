@@ -91,12 +91,12 @@ as the OAuth redirect URI in the HighLevel marketplace app. Replace the deployme
 4. Generation uses an SSE protocol: `token`, `file`, `complete`, and `error`.
 5. The model returns a bounded JSON file-operation envelope; paths and sizes are validated before writing.
 6. Each generation stores before/after snapshots; restore writes a safety snapshot first.
-7. The preview is isolated in a sandboxed iframe and gets a short-lived Firebase ID token via `postMessage` to call the proxy.
+7. Generated projects include a standalone `preview.html` rendered in a sandboxed iframe. The host passes only bounded, display-safe CRM data via `postMessage`; OAuth tokens never enter the iframe.
 8. The app remains navigable in local preview mode without Firebase configuration.
 
 ## What I would improve
 
-- Use a dedicated generated-app runtime/bundler instead of the lightweight iframe preview template.
+- Bundle the generated Vue source into the standalone preview artifact so the Vue and iframe implementations cannot drift.
 - Add per-user quotas, generation cancellation, and stronger prompt/output abuse controls.
 - Add pagination and broader HighLevel API error normalization.
 - Add richer diffs, snapshot labels, and project soft-delete management.

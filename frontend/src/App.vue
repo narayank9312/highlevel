@@ -473,6 +473,15 @@ async function restoreVersion(snapshot: ProjectSnapshot) {
 }
 
 const previewDocument = computed(() => {
+  const generatedPreview = files.value.find((file) => file.path === 'preview.html')?.content.trim()
+  const previewCsp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">`
+  if (generatedPreview) {
+    const withoutGeneratedPolicy = generatedPreview.replace(/<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]*>/gi, '')
+    if (/<head[^>]*>/i.test(withoutGeneratedPolicy)) {
+      return withoutGeneratedPolicy.replace(/<head([^>]*)>/i, `<head$1>${previewCsp}`)
+    }
+    return `<!doctype html><html><head>${previewCsp}</head><body>${withoutGeneratedPolicy}</body></html>`
+  }
   const appFile = files.value.find((file) => file.path === 'src/App.vue')?.content ?? ''
   const title = appFile.match(/<strong>(.*?)<\/strong>/)?.[1] ?? 'Your HighLevel workspace'
   const dashboardContent = appFile.split('<main class="dashboard">')[1]?.split('</main>')[0]
