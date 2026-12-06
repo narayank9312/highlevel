@@ -222,11 +222,7 @@ async function sendPreviewAuth(frame: HTMLIFrameElement | null) {
   if (!frame?.contentWindow) return
   const token = await getPreviewToken()
   if (!token || !functionsUrl) {
-    frame.contentWindow.postMessage({
-      type: 'genesis-data',
-      contacts: demoContacts.value,
-      appointments: [],
-    }, '*')
+    postPreviewData(frame, demoContacts.value, [])
     return
   }
   try {
@@ -263,8 +259,22 @@ async function sendPreviewAuth(frame: HTMLIFrameElement | null) {
         status: String(appointment.appointmentStatus ?? appointment.status ?? 'Scheduled'),
       }))
     }
-    frame.contentWindow.postMessage({ type: 'genesis-data', contacts: safeContacts, appointments: safeAppointments }, '*')
+    postPreviewData(frame, safeContacts, safeAppointments)
   } catch { /* The preview remains on sample data if the CRM request fails. */ }
+}
+
+function postPreviewData(
+  frame: HTMLIFrameElement,
+  contacts: unknown[],
+  appointments: unknown[],
+) {
+  // Vue refs/proxies are not structured-cloneable; send plain serializable data to the sandbox.
+  const payload = JSON.parse(JSON.stringify({
+    type: 'genesis-data',
+    contacts,
+    appointments,
+  }))
+  frame.contentWindow?.postMessage(payload, '*')
 }
 
 function handlePreviewMessage(event: MessageEvent) {
@@ -318,7 +328,7 @@ async function submitContact() {
       }
     }
     demoContacts.value = [structuredClone({ ...contactDraft.value, tags: ['Lead'] }), ...demoContacts.value].slice(0, 5)
-    previewFrame.value?.contentWindow?.postMessage({ type: 'genesis-data', contacts: demoContacts.value, appointments: [] }, '*')
+    if (previewFrame.value) postPreviewData(previewFrame.value, demoContacts.value, [])
     showContactModal.value = false
     toastMessage(token ? 'Contact added to HighLevel' : 'Contact added to demo data')
   } catch (error) {
