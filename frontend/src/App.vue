@@ -398,7 +398,7 @@ async function sendPrompt() {
   const assistant = ref('')
   messages.value.push({ role: 'assistant', text: '', time: 'Now' })
   try {
-    if (isSignedIn && projectId.value && isFirebaseConfigured) {
+    if (isSignedIn && projectId.value && isFirebaseConfigured && functionsUrl) {
       await generateStream({ projectId: projectId.value, prompt }, (event) => {
         if (event.type === 'token') {
           assistant.value += event.text
@@ -421,7 +421,7 @@ async function sendPrompt() {
         messages.value[messages.value.length - 1]!.text = assistant.value
         await new Promise((resolve) => window.setTimeout(resolve, 18))
       }
-      toastMessage('Preview updated · connect Firebase to enable AI generation')
+      toastMessage('Preview updated · configure AI Functions and API credits for live generation')
     }
     previewNonce.value++
   } catch (error) {
@@ -513,7 +513,7 @@ const userInitial = computed(() => (userEmail.value || 'Alex').slice(0, 1).toUpp
         <button v-for="(project, index) in projectList" :key="project" class="project-link" :class="{ selected: project === projectName }" @click="chooseProject(project)"><span class="project-glyph" :class="'glyph-' + (index % 3)"><LayoutDashboard :size="13" /></span><span>{{ project }}</span><MoreHorizontal v-if="project === projectName" :size="14" class="project-more" @click.stop="removeCurrentProject" /></button>
       </div>
       <div class="sidebar-bottom">
-        <div class="usage-card"><div class="usage-head"><span>AI generation</span><b>{{ isFirebaseConfigured ? 'API' : 'Demo' }}</b></div><small>{{ isFirebaseConfigured ? 'Live AI needs a configured API key.' : 'Local demo is ready to try.' }}</small><a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener noreferrer">Manage API credits <ArrowUpRight :size="11" /></a></div>
+        <div class="usage-card"><div class="usage-head"><span>AI generation</span><b>{{ isFirebaseConfigured && functionsUrl ? 'API' : 'Demo' }}</b></div><small>{{ isFirebaseConfigured && functionsUrl ? 'Live AI needs a configured API key.' : 'Local demo is ready to try.' }}</small><a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener noreferrer">Manage API credits <ArrowUpRight :size="11" /></a></div>
         <button class="nav-item" @click="toastMessage('Help center will be available in the full release')"><CircleHelp :size="16" /> Help & support</button>
         <button class="profile-row" @click="isSignedIn ? toastMessage('Signed in as ' + userEmail) : showAuthModal = true"><div class="profile-avatar">{{ userInitial }}</div><span><strong>{{ userEmail ? userEmail.split('@')[0] : 'Alex Morgan' }}</strong><small>{{ userEmail || 'alex@acmestudio.com' }}</small></span><MoreHorizontal :size="16" /></button>
       </div>

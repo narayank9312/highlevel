@@ -57,6 +57,16 @@ export async function setProjectLocation(projectId: string, locationId: string |
 }
 
 export async function saveProjectFile(projectId: string, path: string, content: string) {
+  if (!functionsBase) {
+    const { db: firestore, user } = requireDb()
+    const projectRef = doc(firestore, 'projects', projectId)
+    const project = await getDoc(projectRef)
+    if (!project.exists() || project.data().ownerId !== user.uid) throw new Error('Project not found')
+    const files = project.data().files as Record<string, { content: string; language: string }>
+    files[path] = { content, language: path.split('.').pop() ?? 'text' }
+    await updateDoc(projectRef, { files, updatedAt: serverTimestamp() })
+    return
+  }
   const token = await auth?.currentUser?.getIdToken()
   const response = await fetch(`${functionsBase}/saveFile`, {
     method: 'POST',
