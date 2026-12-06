@@ -124,13 +124,17 @@ async function getHighLevelToken(uid: string) {
   return { ...updated, ref };
 }
 
-async function highLevelFetch(uid: string, endpoint: string, options: { method?: "GET" | "POST" | "PUT"; body?: unknown } = {}) {
+async function highLevelFetch(
+  uid: string,
+  endpoint: string,
+  options: { method?: "GET" | "POST" | "PUT"; body?: unknown; version?: string } = {},
+) {
   const auth = await getHighLevelToken(uid);
   const response = await fetch(`${highLevelBase}${endpoint}`, {
     method: options.method ?? "GET",
     headers: {
       Authorization: `Bearer ${auth.accessToken}`,
-      Version: apiVersion,
+      Version: options.version ?? apiVersion,
       Accept: "application/json",
       ...(options.body ? { "Content-Type": "application/json" } : {}),
     },
@@ -157,7 +161,7 @@ export const highLevelOAuthStart = onRequest({ region, secrets: [highLevelClient
       response_type: "code",
       client_id: highLevelClientId.value(),
       redirect_uri: highLevelRedirectUri.value(),
-      scope: "contacts.readonly contacts.write conversations.readonly conversations/message.readonly conversations/message.write calendars.readonly locations.readonly",
+      scope: "contacts.readonly contacts.write conversations.readonly conversations/message.readonly conversations/message.write calendars.readonly calendars/events.readonly locations.readonly",
       state,
     });
     res.json({ url: `https://marketplace.gohighlevel.com/oauth/chooselocation?${params.toString()}` });
@@ -248,7 +252,7 @@ export const highLevelProxy = onRequest({
   if (cors(req, res)) return;
   try {
     const { uid } = await authenticated(req);
-    const pathResource = req.path.match(/^\/api\/highlevel\/(contacts|conversations|appointments|calendars)(?:\/|$)/)?.[1] ?? "";
+    const pathResource = req.path.match(/^\/api\/highlevel\/(contacts|conversations|appointments|calendars|availability)(?:\/|$)/)?.[1] ?? "";
     const resource = typeof req.query.resource === "string" ? req.query.resource : pathResource;
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
     const search = typeof req.query.query === "string" ? req.query.query.slice(0, 100) : "";
@@ -256,11 +260,24 @@ export const highLevelProxy = onRequest({
     const query = new URLSearchParams({ locationId, limit: String(limit) });
     let endpoint = "";
     let method: "GET" | "POST" | "PUT" = "GET";
+    let version = "v3";
     let requestBody: Record<string, unknown> | undefined;
     if (resource === "contacts") {
       if (req.method === "POST") {
         const body = req.body as Record<string, unknown>;
         const action = body.action;
+        if (action === "search") {
+          const searchText = typeof body.query === "string" ? body.query.slice(0, 75) : "";
+          endpoint = "/contacts/search";
+          requestBody = {
+            locationId,
+            pageLimit: Math.min(500, Math.max(1, Number(body.limit) || limit)),
+            page: 1,
+            query: searchText,
+          };
+          method = "POST";
+          version = "v3";
+        } else {
         const allowedFields = ["firstName", "lastName", "email", "phone", "companyName", "tags", "customFields"];
         const contactData = Object.fromEntries(Object.entries((body.contact ?? {}) as Record<string, unknown>)
           .filter(([key]) => allowedFields.includes(key)));
@@ -278,8 +295,11 @@ export const highLevelProxy = onRequest({
           throw new HttpError(400, "For contact writes set action to create or update.");
         }
         method = action === "create" ? "POST" : "PUT";
+        }
       } else if (req.method === "GET") {
-        endpoint = `/contacts/?${query.toString()}${search ? `&query=${encodeURIComponent(search)}` : ""}`;
+        endpoint = "/contacts/search";
+        method = "POST";
+        requestBody = { locationId, pageLimit: limit, page: 1, query: search.slice(0, 75) };
       } else {
         throw new HttpError(405, "Unsupported contacts method.");
       }
@@ -301,7 +321,11 @@ export const highLevelProxy = onRequest({
         };
         method = "POST";
       } else if (req.method === "GET" && typeof req.query.conversationId === "string") {
-        endpoint = `/conversations/${encodeURIComponent(req.query.conversationId)}/messages?${query.toString()}`;
+        const messagesQuery = new URLSearchParams({ limit: String(limit) });
+        if (typeof req.query.lastMessageId === "string") messagesQuery.set("lastMessageId", req.query.lastMessageId);
+        if (typeof req.query.type === "string") messagesQuery.set("type", req.query.type.slice(0, 100));
+        endpoint = `/conversations/${encodeURIComponent(req.query.conversationId)}/messages?${messagesQuery.toString()}`;
+        version = "v3";
       } else if (req.method === "GET") {
         endpoint = `/conversations/search?${query.toString()}`;
       } else {
@@ -309,16 +333,55 @@ export const highLevelProxy = onRequest({
       }
     } else if (resource === "appointments") {
       if (req.method !== "GET") throw new HttpError(405, "Appointments are read-only through this proxy.");
-      query.set("startTime", String(Date.now()));
-      query.set("endTime", String(Date.now() + 30 * 24 * 60 * 60 * 1000));
-      endpoint = `/calendars/events/appointments?${query.toString()}`;
+      const calendarId = typeof req.query.calendarId === "string" ? req.query.calendarId : "";
+      const groupId = typeof req.query.groupId === "string" ? req.query.groupId : "";
+      const userId = typeof req.query.userId === "string" ? req.query.userId : "";
+      if (!calendarId && !groupId && !userId) {
+        throw new HttpError(400, "Provide calendarId, groupId, or userId to list appointments.");
+      }
+      const startTime = Number(req.query.startTime) || Date.now();
+      const endTime = Number(req.query.endTime) || startTime + 30 * 24 * 60 * 60 * 1000;
+      if (endTime <= startTime || endTime - startTime > 31 * 24 * 60 * 60 * 1000) {
+        throw new HttpError(400, "Appointment date ranges must be positive and no longer than 31 days.");
+      }
+      const eventsQuery = new URLSearchParams({
+        locationId,
+        startTime: String(startTime),
+        endTime: String(endTime),
+        ...(calendarId ? { calendarId } : {}),
+        ...(groupId ? { groupId } : {}),
+        ...(userId ? { userId } : {}),
+      });
+      endpoint = `/calendars/events?${eventsQuery.toString()}`;
+      version = "v3";
     } else if (resource === "calendars") {
       if (req.method !== "GET") throw new HttpError(405, "Calendars are read-only through this proxy.");
-      endpoint = `/calendars/?${query.toString()}`;
+      const calendarsQuery = new URLSearchParams({ locationId });
+      if (typeof req.query.groupId === "string") calendarsQuery.set("groupId", req.query.groupId);
+      endpoint = `/calendars/?${calendarsQuery.toString()}`;
+      version = "v3";
+    } else if (resource === "availability") {
+      if (req.method !== "GET") throw new HttpError(405, "Calendar availability is read-only through this proxy.");
+      const calendarId = typeof req.query.calendarId === "string" ? req.query.calendarId : "";
+      const startDate = Number(req.query.startDate);
+      const endDate = Number(req.query.endDate);
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(calendarId) || !Number.isFinite(startDate) || !Number.isFinite(endDate)) {
+        throw new HttpError(400, "Provide a calendarId and epoch-millisecond startDate/endDate.");
+      }
+      if (endDate <= startDate || endDate - startDate > 31 * 24 * 60 * 60 * 1000) {
+        throw new HttpError(400, "Availability date ranges must be positive and no longer than 31 days.");
+      }
+      const availabilityQuery = new URLSearchParams({ startDate: String(startDate), endDate: String(endDate) });
+      for (const key of ["timezone", "userId", "duration"]) {
+        const value = req.query[key];
+        if (typeof value === "string" && value.length <= 100) availabilityQuery.set(key, value);
+      }
+      endpoint = `/calendars/${encodeURIComponent(calendarId)}/free-slots?${availabilityQuery.toString()}`;
+      version = "v3";
     } else {
       throw new HttpError(400, "Unsupported HighLevel resource.");
     }
-    const result = await highLevelFetch(uid, endpoint, { method, body: requestBody });
+    const result = await highLevelFetch(uid, endpoint, { method, body: requestBody, version });
     res.json(result.data);
   } catch (error) {
     sendError(res, error);
@@ -390,11 +453,14 @@ Project: ${data.name ?? "HighLevel app"}
 HighLevel integration: ${highLevelContext}
 The authenticated HighLevel proxy contract is:
 - GET /api/highlevel/contacts?query=...&limit=... (search/list)
+- POST /api/highlevel/contacts with JSON { "action": "search", "query": "...", "limit": 20 }
 - POST /api/highlevel/contacts with JSON { "action": "create", "contact": { "firstName", "lastName", "email", "phone", "companyName", "tags" } }
 - POST /api/highlevel/contacts with JSON { "action": "update", "contactId": "...", "contact": { allowed contact fields } }
 - GET /api/highlevel/conversations?limit=... and GET /api/highlevel/conversations?conversationId=...
 - POST /api/highlevel/conversations with JSON { "action": "send", "contactId": "...", "message": "...", "type": "SMS" }
-- GET /api/highlevel/calendars?limit=... and GET /api/highlevel/appointments?limit=...
+- GET /api/highlevel/calendars
+- GET /api/highlevel/appointments?calendarId=...&startTime=...&endTime=... (epoch milliseconds)
+- GET /api/highlevel/availability?calendarId=...&startDate=...&endDate=... (epoch milliseconds; at most 31 days)
 All requests require the current Firebase ID token in the Authorization: Bearer header. Never put HighLevel access tokens in generated code. Validate user input and show API errors in the UI.
 Always include a complete, standalone "preview.html" file that implements the same user-facing app as the Vue files. The iframe executes this file directly; use only inline HTML, CSS, and vanilla JavaScript with no external scripts, packages, fonts, or network requests. Preserve useful app interactions in the standalone preview.
 The host sends a postMessage event with { "type": "genesis-data", "contacts": [...], "appointments": [...] } containing only safe display fields. Listen for this event in preview.html and render those real HighLevel records safely (prefer textContent or DOM creation; do not interpolate untrusted strings into HTML). Do not expect OAuth tokens inside the iframe.

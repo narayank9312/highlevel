@@ -78,7 +78,7 @@ async function request<T>(resource: string, options: { query?: Record<string, st
 }
 
 export const getContacts = (query = '') =>
-  request('contacts', { query: { limit: '20', query } })
+  request('contacts', { body: { action: 'search', limit: 20, query } })
 export const createContact = (contact: Record<string, unknown>) =>
   request('contacts', { body: { action: 'create', contact } })
 export const updateContact = (contactId: string, contact: Record<string, unknown>) =>
@@ -89,10 +89,12 @@ export const getConversationMessages = (conversationId: string) =>
   request('conversations', { query: { conversationId } })
 export const sendMessage = (contactId: string, message: string) =>
   request('conversations', { body: { action: 'send', contactId, message, type: 'SMS' } })
-export const getAppointments = (limit = 10) =>
-  request('appointments', { query: { limit: String(limit) } })
-export const getCalendars = (limit = 20) =>
-  request('calendars', { query: { limit: String(limit) } })` },
+export const getAppointments = (calendarId: string, startTime = Date.now(), endTime = startTime + 30 * 24 * 60 * 60 * 1000) =>
+  request('appointments', { query: { calendarId, startTime: String(startTime), endTime: String(endTime) } })
+export const getCalendarAvailability = (calendarId: string, startDate: number, endDate: number) =>
+  request('availability', { query: { calendarId, startDate: String(startDate), endDate: String(endDate) } })
+export const getCalendars = () =>
+  request('calendars')` },
   { path: 'src/styles.css', language: 'css', content: `:root { font-family: Inter, sans-serif; color: #24252b; background: #fbfbfc; }\n* { box-sizing: border-box; }\nbutton { font: inherit; cursor: pointer; }\n.dashboard { padding: 30px 34px 22px; max-width: 1200px; margin: 0 auto; }\n.dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 23px; }\n.welcome { display: flex; gap: 12px; align-items: center; }\n.welcome-icon { width: 38px; height: 38px; border-radius: 12px; background: #eff0ff; color: #5c5ce2; display: grid; place-items: center; font-size: 21px; }\n.welcome strong { display: block; font-size: 16px; } .welcome span { display: block; margin-top: 4px; font-size: 12px; color: #858793; }\n.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; }\n.stat-card, .contact-card, .appointment-card { background: white; border: 1px solid #ededf0; border-radius: 10px; }\n.stat-card { height: 126px; padding: 16px; position: relative; overflow: hidden; }\n.stat-card > span { color: #82838d; font-size: 11px; } .stat-card strong { display: block; font-size: 25px; letter-spacing: -.8px; margin-top: 8px; }\n.stat-card small { font-size: 10px; } .stat-card small i { font-style: normal; color: #9b9ca4; margin-left: 3px; }\n.positive { color: #25a777; } .neutral { color: #7779c9; }\n.sparkline { position: absolute; right: 12px; bottom: 13px; font-size: 23px; letter-spacing: -4px; font-weight: 600; opacity: .72; } .blue { color: #7e87ee; } .green { color: #53c19a; } .violet { color: #a18be3; } .orange { color: #ecaa70; }\n.contact-card { margin-top: 15px; padding: 18px 18px 0; }\n.contact-heading, .appointment-title { display: flex; align-items: center; justify-content: space-between; }\nh2 { margin: 0; font-size: 13px; letter-spacing: -.15px; } .contact-heading p, .appointment-title p { margin: 5px 0 0; font-size: 10px; color: #8b8c96; }\n.contact-actions { display: flex; gap: 8px; align-items: center; } .search-input { display: flex; align-items: center; gap: 7px; border: 1px solid #e8e8ec; border-radius: 6px; padding: 7px 9px; color: #9a9ba4; }\n.search-input input { width: 110px; border: 0; outline: 0; font-size: 10px; color: #333; } .subtle-button { display: inline-flex; align-items: center; gap: 5px; background: white; border: 1px solid #e8e8ec; padding: 7px 9px; border-radius: 6px; font-size: 10px; color: #555762; }\n.primary-button { background: #5f5ce2; border: 0; color: white; border-radius: 6px; padding: 9px 12px; font-size: 11px; }\ntable { width: 100%; border-collapse: collapse; margin-top: 17px; font-size: 10px; color: #6e6f79; } th { color: #9b9ca5; font-size: 8px; letter-spacing: .65px; text-align: left; font-weight: 600; padding: 9px 7px; border-bottom: 1px solid #f0f0f2; } td { padding: 10px 7px; border-bottom: 1px solid #f3f3f5; } tr:last-child td { border: 0; } td:last-child { width: 24px; color: #a3a4ad; }\n.person { display: flex; align-items: center; gap: 8px; } .avatar { width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center; color: #444; font-size: 8px; font-weight: 600; } .person b { color: #34353c; font-size: 10px; font-weight: 550; } .person small { display: block; color: #9b9ca5; margin-top: 3px; font-size: 9px; }\n.status-pill { border-radius: 12px; padding: 4px 8px; font-size: 9px; } .status-pill.lead { color: #9a6b24; background: #fff5df; } .status-pill.customer { color: #328767; background: #e9f7f0; }\n.table-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f1f3; padding: 10px 0; color: #999aa3; font-size: 9px; } .table-footer b { color: #63646e; } .table-footer div { display: flex; gap: 7px; } .table-footer button { display: flex; align-items: center; gap: 3px; background: white; border: 1px solid #e7e7eb; border-radius: 5px; padding: 5px 7px; color: #62636c; font-size: 9px; } .table-footer button:disabled { opacity: .45; }\n.appointment-card { margin-top: 14px; padding: 16px 18px 4px; } .appointment-title { justify-content: initial; gap: 10px; } .appointment-title > .subtle-button { margin-left: auto; } .calendar-icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #f0efff; color: #7770d8; }\n.appointment { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-top: 1px solid #f2f2f4; margin-top: 10px; } .appointment-time { width: 37px; text-align: right; color: #33343b; font-size: 10px; } .appointment-time small { display: block; font-size: 8px; color: #9b9ca5; } .appointment-line { height: 29px; width: 2px; background: #e5e3fa; margin-left: 1px; } .appointment-person { display: flex; align-items: center; gap: 8px; flex: 1; } .mini-avatar { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font-size: 8px; } .mini-avatar.purple { background: #e8e2fa; color: #6955a7; } .mini-avatar.yellow { background: #faedce; color: #9a7223; } .appointment-person b { display: block; font-size: 10px; color: #41424a; font-weight: 550; } .appointment-person small { display: block; margin-top: 3px; font-size: 9px; color: #999aa3; } .confirmed { color: #429978; background: #edf8f2; border-radius: 12px; padding: 4px 8px; font-size: 8px; }\n.preview-note { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 9px; color: #777984; } .live-dot { width: 6px; height: 6px; background: #37bd88; border-radius: 50%; } .preview-note button { display: flex; align-items: center; gap: 4px; margin-left: auto; background: transparent; border: 0; font-size: 9px; color: #757680; }\n@media(max-width:760px) { .dashboard { padding: 18px; } .stats { grid-template-columns: repeat(2, 1fr); } .contact-heading { align-items: flex-start; flex-direction: column; gap: 12px; } .contact-actions { width: 100%; } .search-input { flex: 1; } .search-input input { width: 100%; } table th:nth-child(2), table td:nth-child(2), table th:nth-child(4), table td:nth-child(4) { display: none; } }` },
   { path: 'README.md', language: 'markdown', content: `# HighLevel Contact Workspace\n\nA generated dashboard powered by the HighLevel Contacts, Conversations, and Calendars APIs.\n\n## Integration\nRequests are sent to the Genesis server proxy so OAuth tokens stay out of the browser. Configure a HighLevel connection in the workspace to show live account data.` },
 ])
@@ -227,11 +229,11 @@ async function sendPreviewAuth(frame: HTMLIFrameElement | null) {
   }
   try {
     const headers = { Authorization: `Bearer ${token}` }
-    const [contactsResponse, appointmentsResponse] = await Promise.all([
-      fetch(`${functionsUrl}/highLevelProxy?resource=contacts&limit=5`, { headers }),
-      fetch(`${functionsUrl}/highLevelProxy?resource=appointments&limit=5`, { headers }),
+    const [contactsResponse, calendarsResponse] = await Promise.all([
+      fetch(`${functionsUrl}/highLevelProxy?resource=contacts&limit=5`, { headers }).catch(() => null),
+      fetch(`${functionsUrl}/highLevelProxy?resource=calendars`, { headers }).catch(() => null),
     ])
-    if (!contactsResponse.ok) return
+    if (!contactsResponse?.ok) return
     const result = await contactsResponse.json() as { contacts?: Record<string, unknown>[]; data?: { contacts?: Record<string, unknown>[] } }
     const contacts = result.contacts ?? result.data?.contacts ?? []
     const safeContacts = contacts.slice(0, 5).map((contact) => ({
@@ -250,12 +252,21 @@ async function sendPreviewAuth(frame: HTMLIFrameElement | null) {
       tags: contact.tags,
     }))
     let safeAppointments: Record<string, string>[] = []
-    if (appointmentsResponse.ok) {
+    let calendarId = ''
+    if (calendarsResponse?.ok) {
+      const calendarResult = await calendarsResponse.json() as { calendars?: Record<string, unknown>[]; data?: { calendars?: Record<string, unknown>[] } }
+      const calendars = calendarResult.calendars ?? calendarResult.data?.calendars ?? []
+      calendarId = String(calendars[0]?.id ?? calendars[0]?.calendarId ?? '')
+    }
+    const appointmentsResponse = calendarId
+      ? await fetch(`${functionsUrl}/highLevelProxy?resource=appointments&calendarId=${encodeURIComponent(calendarId)}&limit=5`, { headers }).catch(() => null)
+      : null
+    if (appointmentsResponse?.ok) {
       const appointmentResult = await appointmentsResponse.json() as { events?: Record<string, unknown>[]; appointments?: Record<string, unknown>[]; data?: { events?: Record<string, unknown>[] } }
       safeAppointments = (appointmentResult.events ?? appointmentResult.appointments ?? appointmentResult.data?.events ?? []).slice(0, 5).map((appointment) => ({
         title: String(appointment.title ?? appointment.name ?? 'Appointment'),
         startTime: String(appointment.startTime ?? appointment.start ?? appointment.date ?? ''),
-        contactName: String(appointment.contactName ?? appointment.name ?? 'HighLevel contact'),
+        contactName: String(appointment.contactName ?? (appointment.contact as Record<string, unknown> | undefined)?.name ?? 'HighLevel contact'),
         status: String(appointment.appointmentStatus ?? appointment.status ?? 'Scheduled'),
       }))
     }
