@@ -98,7 +98,11 @@ async function getHighLevelToken(uid: string) {
   if (integration.expiresAt.toMillis() > Date.now() + 60_000) return { ...integration, ref };
   const result = await fetch(`${highLevelBase}/oauth/token`, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Version: "v3",
+      Accept: "application/json",
+    },
     body: new URLSearchParams({
       client_id: highLevelClientId.value(),
       client_secret: highLevelClientSecret.value(),
@@ -187,7 +191,11 @@ export const highLevelOAuthCallback = onRequest({
     await stateRef.delete();
     const response = await fetch(`${highLevelBase}/oauth/token`, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Version: "v3",
+        Accept: "application/json",
+      },
       body: new URLSearchParams({
         client_id: highLevelClientId.value(),
         client_secret: highLevelClientSecret.value(),
