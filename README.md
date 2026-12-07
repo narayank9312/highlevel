@@ -8,17 +8,18 @@ Genesis is a Vue 3 workspace for generating marketplace-oriented apps that integ
 - **Backend:** Firebase Auth, Firestore, Cloud Functions v2 (Node.js 20).
 - **AI:** Anthropic Claude streaming.
 - **HighLevel:** OAuth 2.0 authorization-code flow and server-side Contacts, Conversations, and Calendars API proxy.
-- **Hosting / Functions URLs:** Not deployed yet. Set the Firebase project and deploy using the steps below.
+- **Firebase Hosting:** https://highlevel-8e84c.web.app (demo deployment)
+- **Cloud Functions:** Not deployed; Firebase project is currently on Spark. Live AI generation and HighLevel OAuth are unavailable in this demo.
 - **Loom:** Add your walkthrough URL here when available.
 
-The workspace opens in a local preview mode without credentials. Firebase, AI generation, OAuth, project syncing, and live CRM data require the setup below.
+The hosted demo uses Firebase Authentication and Firestore. Prompt responses use a local demo simulation; live AI generation, HighLevel OAuth, and CRM data require deployed Cloud Functions and the provider credentials below.
 
 ## Local setup
 
 1. Install Node.js 20+ and the Firebase CLI: `npm install -g firebase-tools`.
 2. Create a Firebase project and a Firebase web app. Enable **Email/Password** under Authentication and create the default Firestore database.
-3. Copy `.firebaserc` and replace `YOUR_FIREBASE_PROJECT_ID` with your project ID.
-4. Copy the `VITE_*` settings from `.env.example` to `frontend/.env.local`, then fill in the Firebase web app settings and Functions base URL. For emulator usage set `VITE_USE_EMULATORS=true`.
+3. Set the Firebase project in `.firebaserc`.
+4. Copy the `VITE_*` settings from `.env.example` to `frontend/.env.local`, then fill in the Firebase web app settings. Set the Functions base URL after deploying Functions. For emulator usage set `VITE_USE_EMULATORS=true`.
 5. Start the frontend:
 
    ```sh
@@ -66,6 +67,16 @@ The workspace opens in a local preview mode without credentials. Firebase, AI ge
 OAuth tokens are stored in a server-only Firestore subcollection and are never available through client Firestore rules. Generated apps call the authenticated Functions proxy rather than embedding credentials.
 
 ## Deploy
+
+The current demo can be redeployed to Firebase Hosting on Spark:
+
+```sh
+cd frontend && npm install && npm run build
+cd ..
+firebase deploy --only hosting
+```
+
+Deploying Cloud Functions requires the Blaze plan and configured secrets:
 
 ```sh
 firebase login
