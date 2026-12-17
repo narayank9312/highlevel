@@ -8,5 +8,6 @@ functions/lib/
 !.env.example
 frontend/.env.local
 functions/.env
+functions/.secret.local
 .firebase/
 .DS_Store
