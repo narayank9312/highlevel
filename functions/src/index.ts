@@ -432,6 +432,9 @@ export const generate = onRequest({
     const { ref, data } = await getOwnedProject(uid, body.projectId);
     projectRef = ref;
     const currentFiles = data.files ?? {};
+    if (anthropicKey.value() === "DISABLED_FOR_DEMO") {
+      throw new HttpError(503, "Live AI generation is disabled in this demo deployment.");
+    }
     const integration = await db.collection("users").doc(uid).collection("integrations").doc("highlevel").get();
     const highLevelContext = integration.exists
       ? `HighLevel is connected for location ${integration.get("locationName") ?? "the user's location"} (${integration.get("locationId")}). Use the generated app's secure proxy routes /api/highlevel/contacts, /api/highlevel/conversations, /api/highlevel/appointments, and /api/highlevel/calendars; never expose access tokens in generated code.`

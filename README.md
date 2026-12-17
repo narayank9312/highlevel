@@ -16,7 +16,7 @@ The hosted demo uses Firebase Authentication and Firestore. Prompt responses use
 
 ## Local setup
 
-1. Install Node.js 20+ and the Firebase CLI: `npm install -g firebase-tools`.
+1. Install Node.js 22+ and the Firebase CLI: `npm install -g firebase-tools`.
 2. Create a Firebase project and a Firebase web app. Enable **Email/Password** under Authentication and create the default Firestore database.
 3. Set the Firebase project in `.firebaserc`.
 4. Copy the `VITE_*` settings from `.env.example` to `frontend/.env.local`, then fill in the Firebase web app settings. Set the Functions base URL after deploying Functions. For emulator usage set `VITE_USE_EMULATORS=true`.
