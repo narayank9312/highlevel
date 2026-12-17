@@ -5,21 +5,22 @@ Genesis is a Vue 3 workspace for generating marketplace-oriented apps that integ
 ## Status
 
 - **Frontend:** Vue 3 + TypeScript + Vite, shadcn-vue-style primitives, Monaco editor.
-- **Backend:** Firebase Auth, Firestore, Cloud Functions v2 (Node.js 20).
-- **AI:** Anthropic Claude streaming.
-- **HighLevel:** OAuth 2.0 authorization-code flow and server-side Contacts, Conversations, and Calendars API proxy.
+- **Backend:** Firebase Auth, Firestore, and deployed Cloud Functions v2 (Node.js 22).
+- **AI:** Claude streaming endpoint is deployed but intentionally disabled until an Anthropic API key is configured; the hosted demo uses simulated responses.
+- **HighLevel:** OAuth callback and the server-side Contacts, Conversations, and Calendars proxy are deployed. Marketplace OAuth settings and live sandbox calls still need end-to-end verification.
 - **Firebase Hosting:** https://genesis-builder-narayan-2026.web.app (demo deployment)
-- **Cloud Functions:** Not deployed yet; the new neutral project still needs the existing billing account linked. Live AI generation and HighLevel OAuth are unavailable until Functions are deployed.
+- **Cloud Functions base URL:** https://us-central1-genesis-builder-narayan-2026.cloudfunctions.net
+- **OAuth callback:** https://us-central1-genesis-builder-narayan-2026.cloudfunctions.net/oauthCallback
 - **Loom:** Add your walkthrough URL here when available.
 
-The hosted demo uses Firebase Authentication and Firestore. Prompt responses use a local demo simulation; live AI generation, HighLevel OAuth, and CRM data require deployed Cloud Functions and the provider credentials below.
+The hosted demo uses Firebase Hosting and Firestore; enable Email/Password in the new Firebase project before testing sign-up. Prompt responses use a local demo simulation. Live Claude generation needs an Anthropic API key; HighLevel data needs the Marketplace redirect/scopes saved and a sandbox location connected.
 
 ## Local setup
 
 1. Install Node.js 22+ and the Firebase CLI: `npm install -g firebase-tools`.
 2. Create a Firebase project and a Firebase web app. Enable **Email/Password** under Authentication and create the default Firestore database.
 3. Set the Firebase project in `.firebaserc`.
-4. Copy the `VITE_*` settings from `.env.example` to `frontend/.env.local`, then fill in the Firebase web app settings. Set the Functions base URL after deploying Functions. For emulator usage set `VITE_USE_EMULATORS=true`.
+4. Copy the `VITE_*` settings from `.env.example` to `frontend/.env.local`, then fill in the Firebase web app settings and deployed Functions base URL. Set `VITE_AI_GENERATION_ENABLED=true` only after configuring the Anthropic key. For emulator usage set `VITE_USE_EMULATORS=true`.
 5. Start the frontend:
 
    ```sh
