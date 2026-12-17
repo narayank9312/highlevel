@@ -117,6 +117,8 @@ const isConnected = ref(false)
 const locationName = ref('')
 const highLevelLocationId = ref('')
 const isSignedIn = ref(false)
+const authReady = ref(!auth)
+const continueAsDemo = ref(false)
 const userEmail = ref('')
 const projectName = ref('Client CRM dashboard')
 const projectId = ref('')
@@ -129,7 +131,7 @@ const showConnectModal = ref(false)
 const showHistory = ref(false)
 const snapshotItems = ref<ProjectSnapshot[]>([])
 const showAuthModal = ref(false)
-const authMode = ref<'signin' | 'signup'>('signin')
+const authMode = ref<'signin' | 'signup'>('signup')
 const authEmail = ref('')
 const authPassword = ref('')
 const authError = ref('')
@@ -137,6 +139,7 @@ const authBusy = ref(false)
 const toast = ref('')
 const profileMenuOpen = ref(false)
 const aiBillingNotice = ref('')
+const showAuthGate = computed(() => Boolean(auth) && authReady.value && !isSignedIn.value && !continueAsDemo.value)
 const previewNonce = ref(0)
 const previewFrame = ref<HTMLIFrameElement | null>(null)
 const showContactModal = ref(false)
@@ -173,6 +176,7 @@ onMounted(async () => {
   }
   if (auth) {
     auth.onAuthStateChanged(async (user) => {
+      authReady.value = true
       isSignedIn.value = !!user
       userEmail.value = user?.email ?? ''
       if (!user) return
@@ -556,7 +560,34 @@ const userInitial = computed(() => (userEmail.value || 'Alex').slice(0, 1).toUpp
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
+  <div v-if="auth && !authReady" class="auth-startup">
+    <div class="brand-mark"><Sparkles :size="18" /></div>
+    <strong>Loading your Genesis workspace…</strong>
+  </div>
+  <main v-else-if="showAuthGate" class="auth-landing">
+    <section class="auth-story">
+      <div class="auth-brand"><div class="brand-mark"><Sparkles :size="17" /></div><span>genesis</span></div>
+      <Badge variant="outline" class="auth-kicker"><Sparkles :size="12" /> AI app builder for HighLevel</Badge>
+      <h1>Build a workspace<br>that works for you.</h1>
+      <p>Describe the CRM tools you need. Genesis helps you shape them, edit the code, and preview your project.</p>
+      <div class="auth-benefits"><span><Check :size="14" /> Your projects, saved securely</span><span><Check :size="14" /> Connect a HighLevel sandbox</span><span><Check :size="14" /> Try the demo without an account</span></div>
+      <div class="auth-story-foot"><span class="online-dot"></span> A calmer way to build custom CRM tools</div>
+    </section>
+    <section class="auth-card">
+      <div class="auth-card-heading"><span>{{ authMode === 'signup' ? 'GET STARTED' : 'WELCOME BACK' }}</span><h2>{{ authMode === 'signup' ? 'Create your account' : 'Sign in to Genesis' }}</h2><p>{{ authMode === 'signup' ? 'Start building and save your projects.' : 'Pick up where you left off.' }}</p></div>
+      <div class="auth-mode-switch"><button :class="{ active: authMode === 'signup' }" @click="authMode = 'signup'; authError = ''">Create account</button><button :class="{ active: authMode === 'signin' }" @click="authMode = 'signin'; authError = ''">Sign in</button></div>
+      <form class="auth-page-form" @submit.prevent="submitAuth">
+        <label class="auth-label">Email address<Input v-model="authEmail" type="email" required autocomplete="email" placeholder="you@company.com" class="auth-control" /></label>
+        <label class="auth-label">Password<Input v-model="authPassword" type="password" required minlength="6" :autocomplete="authMode === 'signup' ? 'new-password' : 'current-password'" placeholder="At least 6 characters" class="auth-control" /></label>
+        <p v-if="authError" class="auth-error">{{ authError }}</p>
+        <Button class="modal-connect" type="submit" :disabled="authBusy"><LoaderCircle v-if="authBusy" :size="14" class="spin" />{{ authBusy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : 'Sign in' }}</Button>
+      </form>
+      <div class="auth-separator"><span>OR</span></div>
+      <button class="demo-entry" @click="continueAsDemo = true"><Play :size="13" /> Explore the demo without signing in</button>
+      <small class="auth-privacy"><LockKeyhole :size="11" /> Your projects are private to your account.</small>
+    </section>
+  </main>
+  <div v-else class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
     <aside class="sidebar">
       <div class="brand-row"><div class="brand-mark"><Sparkles :size="16" /></div><span>genesis</span><button class="icon-button collapse" aria-label="Collapse sidebar" @click="sidebarCollapsed = !sidebarCollapsed"><PanelLeftClose :size="16" /></button></div>
       <button class="workspace-switch" @click="workspaceMenuOpen = !workspaceMenuOpen"><div class="workspace-avatar">A</div><div class="workspace-label"><strong>Acme Studio</strong><small>Free workspace</small></div><ChevronDown :size="14" /></button>
