@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth'
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { VueMonacoEditor } from '@guolao/vue-monaco-editor'
 import {
   Activity, ArrowLeft, ArrowUpRight, Bell, BookOpen,
@@ -135,6 +135,7 @@ const authPassword = ref('')
 const authError = ref('')
 const authBusy = ref(false)
 const toast = ref('')
+const profileMenuOpen = ref(false)
 const aiBillingNotice = ref('')
 const previewNonce = ref(0)
 const previewFrame = ref<HTMLIFrameElement | null>(null)
@@ -218,6 +219,26 @@ async function submitAuth() {
     authError.value = error instanceof Error ? error.message.replace('Firebase: ', '') : 'Could not sign in.'
   } finally {
     authBusy.value = false
+  }
+}
+
+function handleProfileClick() {
+  if (!isSignedIn.value) {
+    showAuthModal.value = true
+    return
+  }
+  profileMenuOpen.value = !profileMenuOpen.value
+}
+
+async function logout() {
+  if (!auth) return
+  try {
+    await signOut(auth)
+    profileMenuOpen.value = false
+    projectId.value = ''
+    toastMessage('You are signed out')
+  } catch (error) {
+    toastMessage(error instanceof Error ? error.message : 'Could not sign out')
   }
 }
 
@@ -551,7 +572,8 @@ const userInitial = computed(() => (userEmail.value || 'Alex').slice(0, 1).toUpp
       <div class="sidebar-bottom">
         <div class="usage-card"><div class="usage-head"><span>AI generation</span><b>{{ isAiGenerationEnabled && functionsUrl ? 'API' : 'Demo' }}</b></div><small>{{ isAiGenerationEnabled && functionsUrl ? 'Live AI is enabled.' : 'Simulated responses; no AI API charges.' }}</small><a v-if="isAiGenerationEnabled" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener noreferrer">Manage API credits <ArrowUpRight :size="11" /></a></div>
         <button class="nav-item" @click="toastMessage('Help center will be available in the full release')"><CircleHelp :size="16" /> Help & support</button>
-        <button class="profile-row" @click="isSignedIn ? toastMessage('Signed in as ' + userEmail) : showAuthModal = true"><div class="profile-avatar">{{ userInitial }}</div><span><strong>{{ userEmail ? userEmail.split('@')[0] : 'Alex Morgan' }}</strong><small>{{ userEmail || 'alex@acmestudio.com' }}</small></span><MoreHorizontal :size="16" /></button>
+        <div v-if="profileMenuOpen" class="profile-menu"><small>{{ userEmail }}</small><button @click="logout"><LockKeyhole :size="13" /> Sign out</button></div>
+        <button class="profile-row" @click="handleProfileClick"><div class="profile-avatar">{{ userInitial }}</div><span><strong>{{ userEmail ? userEmail.split('@')[0] : 'Alex Morgan' }}</strong><small>{{ userEmail || 'Alex Morgan · Demo user' }}</small></span><MoreHorizontal :size="16" /></button>
       </div>
     </aside>
 
