@@ -8,8 +8,8 @@ Genesis is a Vue 3 workspace for generating marketplace-oriented apps that integ
 - **Backend:** Firebase Auth, Firestore, Cloud Functions v2 (Node.js 20).
 - **AI:** Anthropic Claude streaming.
 - **HighLevel:** OAuth 2.0 authorization-code flow and server-side Contacts, Conversations, and Calendars API proxy.
-- **Firebase Hosting:** https://highlevel-8e84c.web.app (demo deployment)
-- **Cloud Functions:** Not deployed; Firebase project is currently on Spark. Live AI generation and HighLevel OAuth are unavailable in this demo.
+- **Firebase Hosting:** https://genesis-builder-narayan-2026.web.app (demo deployment)
+- **Cloud Functions:** Not deployed yet; the new neutral project still needs the existing billing account linked. Live AI generation and HighLevel OAuth are unavailable until Functions are deployed.
 - **Loom:** Add your walkthrough URL here when available.
 
 The hosted demo uses Firebase Authentication and Firestore. Prompt responses use a local demo simulation; live AI generation, HighLevel OAuth, and CRM data require deployed Cloud Functions and the provider credentials below.
@@ -43,7 +43,7 @@ The hosted demo uses Firebase Authentication and Firestore. Prompt responses use
    ANTHROPIC_API_KEY=...
    HL_CLIENT_ID=...
    HL_CLIENT_SECRET=...
-   HL_REDIRECT_URI=http://127.0.0.1:5001/YOUR_FIREBASE_PROJECT_ID/us-central1/highLevelOAuthCallback
+   HL_REDIRECT_URI=http://127.0.0.1:5001/YOUR_FIREBASE_PROJECT_ID/us-central1/oauthCallback
    ```
 
    Point `VITE_FUNCTIONS_BASE_URL` to `http://127.0.0.1:5001/YOUR_FIREBASE_PROJECT_ID/us-central1` when using emulators.
@@ -52,7 +52,7 @@ The hosted demo uses Firebase Authentication and Firestore. Prompt responses use
 
 1. In the HighLevel developer portal, create a marketplace app and enable OAuth 2.0.
 2. Request only the required Contacts, Conversations, Calendars, and Locations scopes. The current OAuth request includes read scopes and contact/conversation write scopes.
-3. Set the redirect URI to the deployed `highLevelOAuthCallback` Function URL. For local emulator testing, use the callback URL above and register it in the app settings if HighLevel permits it.
+3. Set the redirect URI to the deployed `oauthCallback` Function URL. For local emulator testing, use the callback URL above and register it in the app settings if HighLevel permits it.
 4. Configure Firebase Function secrets without committing them:
 
    ```sh
@@ -89,7 +89,7 @@ firebase deploy
 After deploy, set `VITE_FUNCTIONS_BASE_URL` to `https://us-central1-YOUR_FIREBASE_PROJECT_ID.cloudfunctions.net`, rebuild/redeploy Hosting, and register:
 
 ```text
-https://us-central1-YOUR_FIREBASE_PROJECT_ID.cloudfunctions.net/highLevelOAuthCallback
+https://us-central1-YOUR_FIREBASE_PROJECT_ID.cloudfunctions.net/oauthCallback
 ```
 
 as the OAuth redirect URI in the HighLevel marketplace app. Replace the deployment placeholders above with the real Hosting and Functions URLs after deployment.

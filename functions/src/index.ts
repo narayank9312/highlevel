@@ -174,7 +174,7 @@ export const highLevelOAuthStart = onRequest({ region, secrets: [highLevelClient
   }
 });
 
-export const highLevelOAuthCallback = onRequest({
+export const oauthCallback = onRequest({
   region,
   secrets: [highLevelClientId, highLevelClientSecret, highLevelRedirectUri],
 }, async (req, res) => {
