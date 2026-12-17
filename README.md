@@ -63,7 +63,7 @@ The hosted demo uses Firebase Hosting and Firestore; enable Email/Password in th
    firebase functions:secrets:set HL_REDIRECT_URI
    ```
 
-5. Put `FRONTEND_URL=https://YOUR_FIREBASE_PROJECT_ID.web.app` in `functions/.env.YOUR_FIREBASE_PROJECT_ID` and connect a HighLevel sandbox location through the app.
+5. Put `FRONTEND_URL=https://YOUR_FIREBASE_PROJECT_ID.web.app` and `HL_APP_VERSION_ID=YOUR_HIGHLEVEL_DRAFT_VERSION_ID` in `functions/.env.YOUR_FIREBASE_PROJECT_ID`. Use the version ID from the Marketplace app's generated install link.
 
 OAuth tokens are stored in a server-only Firestore subcollection and are never available through client Firestore rules. Generated apps call the authenticated Functions proxy rather than embedding credentials.
 

@@ -155,6 +155,8 @@ export const highLevelOAuthStart = onRequest({ region, secrets: [highLevelClient
   if (cors(req, res)) return;
   try {
     const { uid } = await authenticated(req);
+    const appVersionId = process.env.HL_APP_VERSION_ID;
+    if (!appVersionId) throw new HttpError(500, "Set HL_APP_VERSION_ID to the Marketplace draft version ID.");
     const state = randomBytes(24).toString("hex");
     await db.collection("oauthStates").doc(state).set({
       uid,
@@ -167,8 +169,9 @@ export const highLevelOAuthStart = onRequest({ region, secrets: [highLevelClient
       redirect_uri: highLevelRedirectUri.value(),
       scope: "contacts.readonly contacts.write conversations.readonly conversations/message.readonly conversations/message.write calendars.readonly calendars/events.readonly locations.readonly",
       state,
+      version_id: appVersionId,
     });
-    res.json({ url: `https://marketplace.gohighlevel.com/oauth/chooselocation?${params.toString()}` });
+    res.json({ url: `https://marketplace.gohighlevel.com/v2/oauth/chooselocation?${params.toString()}` });
   } catch (error) {
     sendError(res, error);
   }
