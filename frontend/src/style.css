@@ -276,6 +276,10 @@ button { cursor: pointer; }
 .auth-label { display: block; margin: 12px 0; color: #666771; font-size: 9px; font-weight: 600; }
 .auth-label input { display: block; width: 100%; height: 36px; margin-top: 6px; padding: 0 10px; border: 1px solid #e5e5ea; border-radius: 5px; outline: none; color: #373840; font-size: 10px; }
 .auth-label input:focus { border-color: #9994ed; box-shadow: 0 0 0 2px #7772e21a; }
+.password-input-wrap { position: relative; }
+.password-input-wrap .auth-control { padding-right: 38px; }
+.password-toggle { position: absolute; top: 50%; right: 7px; display: grid; width: 27px; height: 27px; place-items: center; transform: translateY(-50%); border: 0; border-radius: 4px; background: transparent; color: #92939d; }
+.password-toggle:hover { background: #f3f3f7; color: #605ce0; }
 .auth-modal .modal-cancel { width: 100%; }
 .auth-error { color: #c54848 !important; background: #fff3f2; padding: 8px; border-radius: 5px; }
 .empty-history { margin-top: 38px; display: flex; flex-direction: column; align-items: center; color: #999aa3; text-align: center; }
